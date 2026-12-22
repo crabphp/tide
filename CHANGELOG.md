@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.3 — 2026-12-22
+
 - `#[Table(morph: 'App\Models\Post')]` is accepted: a morph name is a value the type column holds, so it may be the class name Laravel wrote there. It was held to the letters of a table name.
 
 ## 0.3.2 — 2026-11-17
