@@ -65,6 +65,28 @@ final class MorphImage extends Model
     public MorphPost|MorphVideo|null $imageable;
 }
 
+#[Table('tide_posts', morph: 'App\\Models\\Post')]
+final class LaravelPost extends Model
+{
+    public int $id;
+    public string $title;
+
+    #[MorphMany(LaravelComment::class)]
+    public array $comments;
+}
+
+#[Table('tide_comments')]
+final class LaravelComment extends Model
+{
+    public int $id;
+    public string $commentable_type;
+    public int $commentable_id;
+    public string $body;
+
+    #[MorphTo]
+    public LaravelPost $commentable;
+}
+
 #[Table('tide_comments')]
 final class UnmarkedComment extends Model
 {
@@ -157,6 +179,44 @@ final class MorphTest extends DatabaseTestCase
     private static function bodies(array $models): array
     {
         return array_map(static fn(MorphComment $comment): string => $comment->body, $models);
+    }
+
+    #[DataProvider('drivers')]
+    public function testAMorphNameMayBeTheClassNameLaravelWrote(string $driver): void
+    {
+        $this->seed($driver);
+        $comment = new LaravelComment();
+        $comment->body = 'from Laravel';
+        $post = LaravelPost::findOrFail(1);
+        $comment->associate('commentable', $post)->save();
+
+        self::assertSame(
+            'App\\Models\\Post',
+            $this->db->table('tide_comments')->where('body', 'from Laravel')->value('commentable_type'),
+        );
+        LaravelPost::load([$post], 'comments');
+        self::assertSame(
+            ['from Laravel'],
+            array_map(static fn(LaravelComment $c): string => $c->body, $post->comments),
+        );
+        self::assertSame(1, LaravelPost::query()->whereHas('comments')->count());
+        self::assertSame(
+            1,
+            LaravelComment::query()->where('body', 'from Laravel')->with('commentable')->get()[0]->commentable->id,
+        );
+    }
+
+    public function testAMorphNameIsTextWithoutSpaces(): void
+    {
+        new Table(morph: 'post-type:2');
+        foreach (['', 'a post', "post\n"] as $name) {
+            try {
+                new Table(morph: $name);
+                self::fail(json_encode($name) . ' was accepted.');
+            } catch (\LogicException $error) {
+                self::assertStringContainsString('$morph must be what the type column holds', $error->getMessage());
+            }
+        }
     }
 
     #[DataProvider('drivers')]

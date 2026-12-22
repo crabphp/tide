@@ -235,7 +235,7 @@ $commented = Post::query()->with('comments')->get();
 $owners = Comment::query()->with('commentable')->get();
 ```
 
-The type column holds each model's morph name: its table's name, `posts`, or `#[Table(morph: 'post')]`, so renaming a class never changes stored rows. The columns are named after the property, `commentable_type` and `commentable_id`, unless `#[MorphTo(type: ..., id: ...)]` names them. `#[MorphMany(Comment::class)]` and `#[MorphOne]` find the related model's `#[MorphTo]` that lists this model; `relation:` names it when there are several.
+The type column holds each model's morph name: its table's name, `posts`, or `#[Table(morph: 'post')]`, so renaming a class never changes stored rows. Rows written by Laravel hold a class name, `#[Table(morph: 'App\Models\Post')]`. The columns are named after the property, `commentable_type` and `commentable_id`, unless `#[MorphTo(type: ..., id: ...)]` names them. `#[MorphMany(Comment::class)]` and `#[MorphOne]` find the related model's `#[MorphTo]` that lists this model; `relation:` names it when there are several.
 
 `with()` and `load()` read a `MorphTo` with one query per model it belongs to; a nested path past it must be a relation of each. A type the union does not list is refused, naming it and the morph names it may be. `MorphMany` and `MorphOne` work with `with()`, `load()`, `related()`, `whereHas()` and `whereDoesntHave()`, each reading only the rows whose type names this model. `whereHas()` cannot follow a `MorphTo`; condition its columns. `associate('commentable', $post)` sets the type and id columns, `associate('author', $author)` a `BelongsTo`'s key, and null points at none; `save()` writes them. `Post::morphName()` gives the name stored for a model.
 

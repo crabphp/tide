@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `#[Table(morph: 'App\Models\Post')]` is accepted: a morph name is a value the type column holds, so it may be the class name Laravel wrote there. It was held to the letters of a table name.
+
 ## 0.3.2 — 2026-11-17
 
 - `wasChanged()` and `wasChanged('status')` say whether the last `save()` wrote any column, or those named. A rollback takes it back with the write. A model now keeps the names of the properties its last save wrote beside its snapshot.

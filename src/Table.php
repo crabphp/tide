@@ -25,7 +25,11 @@ final readonly class Table
             Table::identifier($name, self::class . '::$name');
         }
         if ($morph !== null) {
-            Table::identifier($morph, self::class . '::$morph');
+            // A value the type column holds, always bound, never SQL: a class name is one too.
+            if (preg_match('/^[^\s\p{C}]+$/Du', $morph) !== 1) {
+                throw new \LogicException(self::class
+                . '::$morph must be what the type column holds: text with no spaces or control characters.');
+            }
         }
         Table::identifier($key, self::class . '::$key');
     }
