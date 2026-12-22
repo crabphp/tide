@@ -40,6 +40,38 @@ final class SaveTest extends DatabaseTestCase
     }
 
     #[DataProvider('drivers')]
+    public function testARowThatIsGoneIsNotSaved(string $driver): void
+    {
+        $this->start($driver);
+        $book = Book::findOrFail(1);
+        $this->db->table('tide_books')->where('id', 1)->delete();
+        $book->title = 'Nobody has it';
+        try {
+            $book->save();
+            self::fail('It said that it had saved a row that is not there.');
+        } catch (RowGone $gone) {
+            self::assertSame([Book::class, 1, 404, 'This book is gone.'], [
+                $gone->model,
+                $gone->id,
+                $gone->status,
+                $gone->getMessage(),
+            ]);
+        }
+        self::assertTrue($book->isDirty('title'), 'What was not written is still to be written.');
+        self::assertFalse($book->wasChanged('title'));
+    }
+
+    #[DataProvider('drivers')]
+    public function testARowThatHoldsAlreadyWhatIsSavedIsThere(string $driver): void
+    {
+        $this->start($driver);
+        $book = Book::findOrFail(1);
+        $this->db->table('tide_books')->where('id', 1)->update(['title' => 'Both wrote this']);
+        $book->title = 'Both wrote this';
+        self::assertFalse($book->save()->isDirty());
+    }
+
+    #[DataProvider('drivers')]
     public function testOnlyChangedColumnsAreWrittenAndNoChangeMakesNoStatement(string $driver): void
     {
         $this->start($driver);
@@ -163,12 +195,12 @@ final class SaveTest extends DatabaseTestCase
         self::assertFalse(isset($book->chapters));
         $this->db->table('tide_books')->where('id', 1)->delete();
         $this->expectException(RowGone::class);
-        $this->expectExceptionMessage('discard this model');
+        $this->expectExceptionMessage('This book is gone.');
         $book->refresh();
     }
 
     #[DataProvider('drivers')]
-    public function testCloneKeepsTheStoredKeyAndZeroAffectedRowsAreNotAnError(string $driver): void
+    public function testCloneKeepsTheStoredKeyOfARowThatMayBeDeletedMeanwhile(string $driver): void
     {
         $this->start($driver);
         $original = Book::find(1);
@@ -179,9 +211,9 @@ final class SaveTest extends DatabaseTestCase
         self::assertSame('Copy', Book::find(1)->title);
         $original->delete();
         $copy->title = 'Gone';
-        $copy->save();
-        self::assertTrue($copy->stored());
         self::assertNull(Book::find(1));
+        $this->expectException(RowGone::class);
+        $copy->save();
     }
 
     #[DataProvider('drivers')]

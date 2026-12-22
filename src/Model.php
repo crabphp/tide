@@ -110,7 +110,8 @@ abstract class Model implements \JsonSerializable
      * are assigned first, by property, as one change: ['title' => 'Beta'].
      * Each must be one of the model's columns, and a value of the wrong type
      * leaves the model as it was. Name the keys yourself: input passed whole,
-     * $request->all(), would let a client write any column.
+     * $request->all(), would let a client write any column. When the row of a
+     * stored model was deleted meanwhile, nothing is written and RowGone is thrown.
      *
      * @param array<string, mixed> $values
      */
@@ -162,7 +163,20 @@ abstract class Model implements \JsonSerializable
             }
         }
         $connection = Tide::database($map->database)->current();
-        $connection->table($map->table)->where($key->column, $this->storedValues[$key->property])->update($written);
+        /** @var int|string $id */
+        $id = $this->storedValues[$key->property];
+        $row = $connection->table($map->table)->where($key->column, $id);
+        // MySQL counts the rows it changed and not those it found, so of none it is asked whether the row is there: as
+        // it is now, and not as this transaction first saw it. SQLite counts those it found.
+        if (
+            $row->update($written) === 0
+            && (
+                $connection->driver() === 'sqlite'
+                || (clone $row)->select($key->column)->lockForUpdate()->first() === null
+            )
+        ) {
+            throw new RowGone(static::class, $id);
+        }
         $this->undoneBy($map, $connection, $this->storedValues, $restore);
         if ($stamp !== null) {
             $map->assign($this, $stamp->property, $changed[$stamp->property]);
@@ -588,9 +602,11 @@ abstract class Model implements \JsonSerializable
             throw new \LogicException(static::class
             . '::refresh() needs a stored model; save it before refreshing it.');
         }
-        $fresh = static::query()->find($this->storedValues[$key->property]);
+        /** @var int|string $id */
+        $id = $this->storedValues[$key->property];
+        $fresh = static::query()->find($id);
         if ($fresh === null) {
-            throw new RowGone(static::class . '::refresh() found no row; discard this model and read an existing row.');
+            throw new RowGone(static::class, $id);
         }
         $values = $map->values($fresh);
         foreach ($map->fields as $name => $_) {
