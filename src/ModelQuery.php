@@ -254,11 +254,22 @@ class ModelQuery
     }
 
     /**
-     * @internal Allows relations to compose the builder without naming its implementation.
+     * The query underneath, for what the query builder has and this does not:
+     * an expression, a raw condition, a query inside another. It is this
+     * query's own and not a copy, with its columns named after $qualifier, so
+     * what is added there holds here too. Ask for it once select() and with()
+     * have been called. Rows read from it become models with models():
+     *
+     *     $books = Book::query()->with('author');
+     *     $rows = $books->builder()->whereRaw('length(title) > ?', [40])->get();
+     *     $models = $books->models($rows);
+     *
+     * A condition added there is not kept from this query's own "or": add it last, or in a group.
      */
     public function builder(): Query
     {
         $this->assertCurrent();
+        $this->prepareRead();
         return $this->query;
     }
 
@@ -478,10 +489,13 @@ class ModelQuery
     }
 
     /**
+     * Rows read from builder() as models, each with every column this query
+     * reads, its counts and its relations. A row may have more, and is not asked for it.
+     *
      * @param list<array<string, mixed>> $rows
      * @return list<T>
      */
-    private function models(array $rows): array
+    public function models(array $rows): array
     {
         $models = array_map($this->hydrate(...), $rows);
         $this->loadRelations($models);
@@ -879,7 +893,9 @@ class ModelQuery
             // (parent AND a) OR (parent AND b) keeps the parent outside the user's OR.
             $this->query->orWhere(static function (Query $branch) use ($scope, $method, $arguments): void {
                 $empty = $branch->toSql();
-                $branch->where(static fn(Query $group): Query => $group->{$method}(...$arguments));
+                $branch->where(static function (Query $group) use ($method, $arguments): void {
+                    $group->{$method}(...$arguments);
+                });
                 // An alternative that adds nothing is none: without the parent's condition either,
                 // the branch is empty and the builder leaves it out.
                 if ($branch->toSql() !== $empty) {

@@ -380,7 +380,15 @@ $book->relations['author']->related;   // Author::class
 $book->relations['author']->kind;      // RelationKind::BelongsTo; ->many() says whether it is a list
 ```
 
-`columns`, `relations` and `counts` are by property, in the order declared. A column has its `name`, its `column`, its `type`, and whether it is `nullable`; its `enum` class; `json`, whether the property is an array a cast keeps as text, as `#[Json]` does; and the `cast` that reads it. A relation has its `kind` and its `related` model, or, for a `MorphTo`, the `targets` it may belong to. A count has the `relation` it counts. Each says whether it is `hidden`: a description names what `#[Hidden]` keeps out of JSON, so leave those out yourself of what you send.
+`columns`, `relations` and `counts` are by property, in the order declared. A column has its `name`, its `column`, its `type`, and whether it is `nullable`; its `enum` class; `json`, whether the property is an array a cast keeps as text, as `#[Json]` does; and the `cast` that reads it. A relation has its `kind` and its `related` model, or, for a `MorphTo`, the `targets` it may belong to. A count has the `relation` it counts. `keys()` of a relation says the columns its rows are matched by, with those of the pivot and of a morph's type where it has them, and the description's `query` is the class of the model's queries. Each says whether it is `hidden`: a description names what `#[Hidden]` keeps out of JSON, so leave those out yourself of what you send.
+
+`ModelQuery::builder()` is the query builder under a model query, for an expression or a condition the model query does not have, and `models($rows)` makes models of the rows it gives, with the relations and counts the model query asked for:
+
+```text
+$books = Book::query()->with('author');
+$rows = $books->builder()->orderByRaw('length(title)')->limit(10)->get();
+$models = $books->models($rows);
+```
 
 ## JSON and limits
 

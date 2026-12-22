@@ -215,4 +215,29 @@ final class SelectTest extends DatabaseTestCase
             'A column may be named with the model\'s table.',
         );
     }
+
+    #[DataProvider('drivers')]
+    public function testTheBuilderUnderneathTakesWhatAModelQueryDoesNotAndItsRowsBecomeModels(string $driver): void
+    {
+        $this->start($driver);
+        $query = Book::query()->select('title')->with('author');
+        /** @var list<array{title: string}> $rows */
+        $rows = $query
+            ->builder()
+            ->selectRaw('length(title) as size')
+            ->whereRaw('length(title) < ?', [6])
+            ->orderBy($query->qualifier . '.id')
+            ->get();
+        self::assertSame($query->count(), count($rows), 'It is the query itself and not a copy.');
+        $books = $query->models($rows);
+        self::assertNotSame([], $books);
+        self::assertSame(
+            array_column($rows, 'title'),
+            array_map(static fn(Book $book): string => $book->title, $books),
+        );
+        // The key of a relation asked for is read though select() did not name it.
+        self::assertInstanceOf(Author::class, $books[0]->author);
+        self::assertFalse(new \ReflectionProperty($books[0], 'votes')->isInitialized($books[0]));
+        self::assertSame([], $query->models([]));
+    }
 }

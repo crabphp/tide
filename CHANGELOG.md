@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `Description::of(Book::class)` says what a model declares, for code that works with any model: its table and key, its columns with their type, enum, cast and whether they may be null, its relations with their kind and related model, and its counts, each with whether it is `#[Hidden]`. It is read from the class alone, without a database.
+- `keys()` of a described relation says the columns its rows are matched by, the pivot's and the morph's type among them, and `Description::$query` the class of the model's queries.
+- `ModelQuery::builder()` and `ModelQuery::models()` are public: the query builder under a model query, for what the model query has no method for, and its rows as models with the relations and counts asked for.
 
 ## 0.3.3 — 2026-12-22
 

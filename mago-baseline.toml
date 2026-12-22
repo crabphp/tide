@@ -242,12 +242,6 @@ count = 5
 
 [[issues]]
 file = "src/ModelQuery.php"
-code = "mixed-return-statement"
-message = "Could not infer a precise return type for function `{closure:src/ModelQuery.php:882:32}`. Saw type `mixed`."
-count = 1
-
-[[issues]]
-file = "src/ModelQuery.php"
 code = "possibly-invalid-argument"
 message = 'Possible argument type mismatch for argument #2 of `Crab\Tide\Relations::tree`: expected `list<(closure(...mixed): mixed)|string>`, but possibly received `array<array-key, (closure(...mixed=): mixed)|string>`.'
 count = 1

@@ -24,6 +24,7 @@ final readonly class Description
      * @param array<string, DescribedColumn> $columns By property, in the order declared.
      * @param array<string, DescribedRelation> $relations By property, in the order declared.
      * @param array<string, DescribedCount> $counts By property, in the order declared.
+     * @param class-string<ModelQuery> $query The class of the model's queries, which has its scopes.
      */
     private function __construct(
         public string $model,
@@ -33,6 +34,7 @@ final readonly class Description
         public array $columns,
         public array $relations,
         public array $counts,
+        public string $query,
     ) {}
 
     /**
@@ -61,6 +63,7 @@ final readonly class Description
             /** @var class-string<Model>|null $related */
             $related = $relation->related === '' ? null : $relation->related;
             $relations[$name] = new DescribedRelation(
+                $model,
                 $name,
                 self::kind($model, $relation),
                 $related,
@@ -79,6 +82,7 @@ final readonly class Description
             $columns,
             $relations,
             $counts,
+            $map->queryClass,
         );
     }
 

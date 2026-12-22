@@ -7,10 +7,12 @@ namespace Crab\Tide\Tests;
 use Crab\Contracts\Database\Field;
 use Crab\Database\Json;
 use Crab\Tide\Count;
+use Crab\Tide\DescribedKeys;
 use Crab\Tide\Description;
 use Crab\Tide\HasMany;
 use Crab\Tide\Hidden;
 use Crab\Tide\Model;
+use Crab\Tide\ModelQuery;
 use Crab\Tide\MorphedByMany;
 use Crab\Tide\MorphMany;
 use Crab\Tide\MorphOne;
@@ -21,6 +23,7 @@ use Crab\Tide\Table;
 use Crab\Tide\Tests\Support\AsMoney;
 use Crab\Tide\Tests\Support\Author;
 use Crab\Tide\Tests\Support\Book;
+use Crab\Tide\Tests\Support\BookQuery;
 use Crab\Tide\Tests\Support\Chapter;
 use Crab\Tide\Tests\Support\Isbn;
 use Crab\Tide\Tests\Support\Price;
@@ -99,6 +102,57 @@ final class DescriptionTest extends TestCase
         self::assertSame(RelationKind::MorphTo, $owner->kind);
         self::assertNull($owner->related);
         self::assertSame([DescribedPost::class, DescribedLabel::class], $owner->targets);
+    }
+
+    public function testARelationSaysTheColumnsItsRowsAreMatchedBy(): void
+    {
+        $book = Description::of(Book::class)->relations;
+        self::assertEquals(new DescribedKeys('author_id', 'id'), $book['author']->keys());
+        self::assertEquals(new DescribedKeys('id', 'book_id'), $book['chapters']->keys());
+        self::assertEquals(new DescribedKeys('id', 'book_id'), $book['isbn']->keys());
+        self::assertEquals(new DescribedKeys('id', 'id', 'tide_book_tag', 'book_id', 'tag_id'), $book['tags']->keys());
+    }
+
+    public function testAMorphSaysItsTypeColumnAndWhatItHolds(): void
+    {
+        $post = Description::of(DescribedPost::class)->relations;
+        $remarks = new DescribedKeys('id', 'remarkable_id', type: 'remarkable_type', morph: 'described_posts');
+        self::assertEquals($remarks, $post['remarks']->keys());
+        self::assertEquals($remarks, $post['remark']->keys());
+        self::assertEquals(
+            new DescribedKeys(
+                'id',
+                'id',
+                'labelables',
+                'labelable_id',
+                'described_label_id',
+                'labelable_type',
+                'described_posts',
+            ),
+            $post['labels']->keys(),
+        );
+        self::assertEquals(
+            new DescribedKeys(
+                'id',
+                'id',
+                'labelables',
+                'described_label_id',
+                'labelable_id',
+                'labelable_type',
+                'described_posts',
+            ),
+            Description::of(DescribedLabel::class)->relations['posts']->keys(),
+        );
+        self::assertEquals(
+            new DescribedKeys('remarkable_id', null, type: 'remarkable_type'),
+            Description::of(DescribedRemark::class)->relations['remarkable']->keys(),
+        );
+    }
+
+    public function testTheClassOfItsQueriesIsNamed(): void
+    {
+        self::assertSame(BookQuery::class, Description::of(Book::class)->query);
+        self::assertSame(ModelQuery::class, Description::of(Author::class)->query);
     }
 
     public function testCountsNameTheirRelationAndWhatIsHiddenSaysSo(): void
