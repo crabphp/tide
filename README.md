@@ -367,6 +367,21 @@ $prolific = AuthorFactory::new()->has('books', BookFactory::new()->count(2))->cr
 
 `for()` gives each model its owner by a `BelongsTo` or `MorphTo`. `has()` creates related models for each one, from another factory, nested as deep as needed: a `HasMany` or `HasOne` and their polymorphic kinds get the key, and a many-to-many relation links them. Only `create()` can do that, as the keys come from the saved rows.
 
+## Describing a model
+
+`Description::of(Book::class)` says what a model declares, for code that works with any model, such as an admin panel or an exporter. It is read from the class alone and never touches the database:
+
+```text
+$book = Description::of(Book::class);
+$book->table;                          // "books"
+$book->key->name;                      // "id"; the key is null on a model without one
+$book->columns['title']->type;         // Field::STRING, one of Crab\Contracts\Database\Field's constants
+$book->relations['author']->related;   // Author::class
+$book->relations['author']->kind;      // RelationKind::BelongsTo; ->many() says whether it is a list
+```
+
+`columns`, `relations` and `counts` are by property, in the order declared. A column has its `name`, its `column`, its `type`, and whether it is `nullable`; its `enum` class; `json`, whether the property is an array a cast keeps as text, as `#[Json]` does; and the `cast` that reads it. A relation has its `kind` and its `related` model, or, for a `MorphTo`, the `targets` it may belong to. A count has the `relation` it counts. Each says whether it is `hidden`: a description names what `#[Hidden]` keeps out of JSON, so leave those out yourself of what you send.
+
 ## JSON and limits
 
 ```php
