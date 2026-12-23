@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.4 — 2026-12-23
 
 - `save()` throws `RowGone` when the row of a stored model was deleted meanwhile. It used to do nothing and say that it had saved. `RowGone` is an `HttpError` of status 404, and has the `model` and the `id`.
 - `Description::of(Book::class)` says what a model declares, for code that works with any model: its table and key, its columns with their type, enum, cast and whether they may be null, its relations with their kind and related model, and its counts, each with whether it is `#[Hidden]`. It is read from the class alone, without a database.
