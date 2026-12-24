@@ -39,6 +39,14 @@ final class ModelMap
      * @var array<string, string>
      */
     private readonly array $missing;
+    /**
+     * @var list<string> The properties that are not #[Hidden], in declaration order.
+     */
+    private readonly array $visible;
+    /**
+     * @var array<string, \Closure> Each makes one property of a model uninitialised.
+     */
+    private array $forgetters = [];
 
     /**
      * @param class-string<Model> $class
@@ -91,6 +99,10 @@ final class ModelMap
             $missing[$name] = "{$class}::\${$name} reads the column \"{$field->column}\", which the query did not read; name it in select(), leave select() out to read every column, or use a record for a projection.";
         }
         $this->missing = $missing;
+        $this->visible = array_values(array_filter(
+            $properties,
+            static fn(string $name): bool => !isset($hidden[$name]),
+        ));
     }
 
     public static function of(string $class): self
@@ -139,18 +151,32 @@ final class ModelMap
         $stored = [];
         foreach ($this->fields as $name => $field) {
             if ($only !== null && !isset($only[$name])) {
-                if ($this->initialized($model, $name)) {
+                if ($field->hasDefault) {
                     // A default the class gives, not a value the row has.
                     $this->forget($model, $name);
                 }
                 continue;
             }
-            if (!array_key_exists($field->column, $row)) {
+            // @mago-expect analysis:mixed-assignment
+            $value = $row[$field->column] ?? null;
+            if ($value === null && !array_key_exists($field->column, $row)) {
                 throw new \LogicException($this->missing[$name]);
             }
-            $value = $field->fromColumn($row[$field->column]);
-            $this->assign($model, $name, $value);
-            $stored[$name] = $this->snapshot($field, $value);
+            // This runs for every column of every row, so what needs no work costs no call: a value that
+            // already has its type is read as it is, and only an object needs a snapshot of its own.
+            if (
+                !(is_string($value) && $field->type === Field::STRING || is_int($value) && $field->type === Field::INT)
+            ) {
+                $value = $field->fromColumn($value);
+            }
+            if (isset($this->setters[$name])) {
+                $this->setters[$name]->setRawValue($model, $value);
+            } else {
+                // As assign() does.
+                // @mago-expect analysis:ambiguous-object-property-access,string-member-selector
+                $model->{$name} = $value;
+            }
+            $stored[$name] = is_object($value) ? $this->snapshot($field, $value) : $value;
         }
         ($this->remember)($model, $stored);
         return $model;
@@ -170,11 +196,18 @@ final class ModelMap
      */
     public function forget(Model $model, string $name): void
     {
-        $forget = function () use ($name): void {
-            unset($this->{$name});
-        };
+        // Bound to the class that declares it, which alone may unset a private(set) property.
+        $forget =
+            $this->forgetters[$name] ??= \Closure::bind(
+                static function (Model $model) use ($name): void {
+                    // @mago-expect analysis:string-member-selector
+                    unset($model->{$name});
+                },
+                null,
+                $this->readers[$name]->getDeclaringClass()->getName(),
+            ) ?? throw new \LogicException("{$this->class}::\${$name} cannot be reached in its class.");
         try {
-            \Closure::bind($forget, $model, $this->readers[$name]->getDeclaringClass()->getName())();
+            $forget($model);
         } catch (\Error) {
             // A hooked property cannot be unset; it keeps the value the rollback undid.
         }
@@ -252,8 +285,19 @@ final class ModelMap
     public function visibleValues(Model $model): array
     {
         $values = [];
-        foreach ($this->properties as $name) {
-            if (isset($this->hidden[$name]) || !$this->initialized($model, $name)) {
+        if ($this->plain) {
+            // As in values(): without hooks the class is read whole, and what is uninitialised is not there.
+            $all = get_object_vars($model);
+            foreach ($this->visible as $name) {
+                if (!array_key_exists($name, $all)) {
+                    continue;
+                }
+                $values[$name] = $all[$name];
+            }
+            return $values;
+        }
+        foreach ($this->visible as $name) {
+            if (!$this->initialized($model, $name)) {
                 continue;
             }
             $values[$name] = $model->{$name};

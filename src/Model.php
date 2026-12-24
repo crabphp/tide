@@ -640,10 +640,12 @@ abstract class Model implements \JsonSerializable
 
     public function jsonSerialize(): array
     {
-        $map = ModelMap::of(static::class);
-        $json = [];
-        foreach ($map->visibleValues($this) as $name => $value) {
-            $json[$name] = $value instanceof \DateTimeInterface ? $this->serializeDate($value) : $value;
+        $json = ModelMap::of(static::class)->visibleValues($this);
+        foreach ($json as $name => $value) {
+            if (!$value instanceof \DateTimeInterface) {
+                continue;
+            }
+            $json[$name] = $this->serializeDate($value);
         }
         return $json;
     }

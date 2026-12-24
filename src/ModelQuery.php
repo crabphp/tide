@@ -48,6 +48,14 @@ class ModelQuery
      */
     private ?array $selected = null;
     /**
+     * @var array<string, true>|null The selection $only was made from.
+     */
+    private ?array $hydrated = null;
+    /**
+     * @var array<string, true> The properties of the selected columns.
+     */
+    private array $only = [];
+    /**
      * @var array<string, Query> The count subqueries withCount() asked for, by the #[Count] property each fills.
      */
     private array $counts = [];
@@ -156,14 +164,15 @@ class ModelQuery
      */
     public function hydrate(array $row): Model
     {
-        $only = null;
-        if ($this->selected !== null) {
-            $only = [];
-            foreach ($this->selected as $column => $_) {
-                $only[$this->map->columns[$column]->property] = true;
+        if ($this->selected !== $this->hydrated) {
+            // The same for every row of a query, so worked out once and again only when the selection changes.
+            $this->hydrated = $this->selected;
+            $this->only = [];
+            foreach ($this->selected ?? [] as $column => $_) {
+                $this->only[$this->map->columns[$column]->property] = true;
             }
         }
-        $model = $this->map->hydrate($row, $only);
+        $model = $this->map->hydrate($row, $this->selected === null ? null : $this->only);
         foreach ($this->counts as $property => $_) {
             $model->{$property} = (int) $row[$property];
         }
