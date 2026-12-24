@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.5 — 2026-12-25
 
 - Reading models and writing them as JSON takes about 40% less time for a list of 100, and reading 10,000 models takes as long as reading them as records. What is the same for every row of a query is worked out once, and a value that already has its type is not converted. `benchmarks/json.php` measures it; see [BENCHMARKS.md](BENCHMARKS.md).
 
